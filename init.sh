@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # --- Parse arguments ---
 TARGET_DIR=""
 USER_PROMPT=""
+PROMPT_FILE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -18,14 +19,19 @@ while [[ $# -gt 0 ]]; do
       USER_PROMPT="$2"
       shift 2
       ;;
+    --prompt-file)
+      PROMPT_FILE="$2"
+      shift 2
+      ;;
     -h|--help)
-      echo "Usage: ./init.sh <target-dir> [--prompt \"your simple prompt\"]"
+      echo "Usage: ./init.sh <target-dir> [--prompt TEXT | --prompt-file PATH]"
       echo ""
       echo "Creates a new Ralph project from the template."
       echo ""
       echo "Options:"
-      echo "  --prompt TEXT    Write the prompt to prompt.md in the new project"
-      echo "  -h, --help       Show this help"
+      echo "  --prompt TEXT       Write TEXT as prompt.md in the new project"
+      echo "  --prompt-file PATH  Copy a markdown file as prompt.md in the new project"
+      echo "  -h, --help          Show this help"
       exit 0
       ;;
     *)
@@ -42,8 +48,17 @@ done
 
 if [[ -z "$TARGET_DIR" ]]; then
   echo "Error: target directory required." >&2
-  echo "Usage: ./init.sh <target-dir> [--prompt \"your simple prompt\"]" >&2
+  echo "Usage: ./init.sh <target-dir> [--prompt TEXT | --prompt-file PATH]" >&2
   exit 1
+fi
+
+# Resolve prompt file to content
+if [[ -n "$PROMPT_FILE" ]]; then
+  if [[ ! -f "$PROMPT_FILE" ]]; then
+    echo "Error: prompt file not found: $PROMPT_FILE" >&2
+    exit 1
+  fi
+  USER_PROMPT="$(cat "$PROMPT_FILE")"
 fi
 
 # --- Check prerequisites ---
@@ -97,20 +112,29 @@ fi
 echo ""
 echo "Copying template to $TARGET_DIR..."
 
-# Copy everything except .git, node_modules, state contents, and this script
-rsync -a --exclude='.git' --exclude='node_modules' --exclude='state/prd.json' \
-  --exclude='state/progress.txt' --exclude='state/ralph.log' \
-  --exclude='specs/*.md' --exclude='!specs/.gitkeep' \
-  "$SCRIPT_DIR/" "$TARGET_DIR/" 2>/dev/null || {
-    # Fallback if rsync not available
-    cp -r "$SCRIPT_DIR"/* "$TARGET_DIR/"
-    cp -r "$SCRIPT_DIR"/.claude "$TARGET_DIR/" 2>/dev/null || true
-    cp "$SCRIPT_DIR"/.gitignore "$TARGET_DIR/" 2>/dev/null || true
-    cp "$SCRIPT_DIR"/.gitattributes "$TARGET_DIR/" 2>/dev/null || true
-    # Clean generated files
-    rm -f "$TARGET_DIR/state/prd.json" "$TARGET_DIR/state/progress.txt" "$TARGET_DIR/state/ralph.log"
-    rm -f "$TARGET_DIR/specs/"*.md
-  }
+# Excludes: template's own .git, generated state, generated specs, node_modules
+if command -v rsync &>/dev/null; then
+  rsync -a \
+    --exclude='.git' \
+    --exclude='node_modules' \
+    --exclude='state/prd.json' \
+    --exclude='state/progress.txt' \
+    --exclude='state/ralph.log' \
+    "$SCRIPT_DIR/" "$TARGET_DIR/"
+else
+  # Fallback: cp doesn't copy dotfiles with *, so handle them explicitly
+  cp -r "$SCRIPT_DIR"/* "$TARGET_DIR/"
+  for dotfile in .claude .gitignore .gitattributes; do
+    if [[ -e "$SCRIPT_DIR/$dotfile" ]]; then
+      cp -r "$SCRIPT_DIR/$dotfile" "$TARGET_DIR/"
+    fi
+  done
+  # Remove generated state that shouldn't carry over
+  rm -f "$TARGET_DIR/state/prd.json" "$TARGET_DIR/state/progress.txt" "$TARGET_DIR/state/ralph.log"
+fi
+
+# Remove any specs from the template (keep only .gitkeep)
+find "$TARGET_DIR/specs" -name '*.md' -delete 2>/dev/null || true
 
 # Ensure .gitkeep files exist
 touch "$TARGET_DIR/state/.gitkeep" "$TARGET_DIR/specs/.gitkeep"
