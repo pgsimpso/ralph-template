@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+vendor/
+target/
+__pycache__/
+*.pyc
+.venv/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# State (track prd.json and progress.txt, ignore temp files)
+state/ralph.log
+state/*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

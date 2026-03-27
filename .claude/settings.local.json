@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:www.anthropic.com)",
+      "WebFetch(domain:developers.openai.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:ghuntley.com)",
+      "Bash(claude --version)",
+      "Bash(bash --version)",
+      "Bash(git --version)",
+      "Bash(codex --help)",
+      "Bash(codex exec:*)",
+      "WebFetch(domain:banay.me)"
+    ]
+  }
+}
